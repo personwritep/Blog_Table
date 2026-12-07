@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name        Blog Table ⭐
 // @namespace        http://tampermonkey.net/
-// @version        5.9
+// @version        6.0
 // @description        編集画面上にtable表を作成する　「Ctrl+F1」
 // @author        Ameba Blog User
 // @match        https://blog.ameba.jp/ucs/entry/srventryinsertinput.do*
@@ -187,7 +187,7 @@ function main(){
             '<input id="table_width" type="number"></div>'+
             '列幅指定'+
             '<div class="wpx wpxw">'+
-            '<input id="col_width" type="number" min="0" max="1200"></div>'+
+            '<input id="col_width" type="number" min="0" max="20000"></div>'+
             '列選択'+
             '<input id="col_l" type="submit" value="⇦">'+
             '<input id="col_r" type="submit" value="⇨">'+
@@ -360,33 +360,52 @@ function main(){
                             remove_mark_all();
                             let elm=iframe_doc.elementFromPoint(event.clientX, event.clientY);
 
-                            if(elm.closest('table')!=null){
-                                let table_id=elm.closest('table').id;
-                                if(table_id && table_id.includes('ambt')){
-                                    let style_tag=elm.closest('table').previousElementSibling;
-                                    if(style_tag && style_tag.classList.contains(table_id)){
-                                        elm.closest('table').parentNode.classList.add('amb_active');
+                            if(elm && elm!==iframe_doc.body && iframe_doc.body.contains(elm)){
+                                if(elm.closest('table')!=null){
+                                    let table_id=elm.closest('table').id;
+                                    if(table_id && table_id.includes('ambt')){
+                                        let style_tag=elm.closest('table').previousElementSibling;
+                                        if(style_tag && style_tag.classList.contains(table_id)){
+                                            elm.closest('table').parentNode.classList.add('amb_active');
+                                            show_base(0);
+                                            task=3;
+                                            edit_table(task, elm.closest('table')); } //「表更新」
+
+                                        else{
+                                            remove_mark(); //「選択終了」
+                                            setTimeout(()=>{
+                                                alert(
+                                                    " ⛔ 旧いバージョンの 「Blog Table」で作成された表は、"+
+                                                    "更新できません。\n"+
+                                                    "　　選択した表を更新するには ver.3.6 以前を使用して"+
+                                                    "ください");
+                                            },20 );}
+                                    }} // 既製のtableをクリツクした場合
+
+                                else{ // table以外の場所をクリックした場合
+                                    if(elm.tagName=='P' || elm.tagName=='DIV'){
+                                        elm.classList.add('amb_active');
                                         show_base(0);
-                                        task=3;
-                                        edit_table(task, elm.closest('table')); } //「表更新」
+                                        task=2;
+                                        edit_table(task, 0); }} //「表作成」
 
-                                    else{
-                                        remove_mark(); //「選択終了」
-                                        setTimeout(()=>{
-                                            alert(
-                                                " ⛔ 旧いバージョンの 「Blog Table」で作成された表は、"+
-                                                "更新できません。\n"+
-                                                "　　選択した表を更新するには ver.3.6 以前を使用して"+
-                                                "ください");
-                                        },20 );}
-                                }}
+                            } // 編集枠の本文内をクリックした場合
 
-                            else{
-                                if(elm.tagName=='P' || elm.tagName=='DIV'){
-                                    elm.classList.add('amb_active');
-                                    show_base(0);
-                                    task=2;
-                                    edit_table(task, 0); }}} //「表作成」
+                            else{ // 記入行が無い範囲をクリックした場合 本文末尾に空白行を生成
+                                let alr_elm=null;
+                                let last_p=iframe_doc.querySelector('body.cke_editable > p:last-of-type');
+                                if(last_p && last_p.childNodes.length===1 &&
+                                   last_p.firstChild.nodeName==="BR"){
+                                    alr_elm=last_p;
+                                    alr_elm.classList.add('amb_active'); }
+                                else{
+                                    let line='<p class="amb_active"><br></p>';
+                                    iframe_doc.body.insertAdjacentHTML('beforeend', line);
+                                    alr_elm=iframe_doc.querySelector('.amb_active'); }
+
+                                show_base(0);
+                                task=2;
+                                edit_table(task, 0); }} //「表作成」
 
 
                         if(event.altKey){
@@ -1118,7 +1137,7 @@ function main(){
             event.preventDefault();
             if(event.ctrlKey){
                 if(task==3){
-                    reset_width(r_table, 0); }}
+                    reset_width(r_table); }}
             else{
                 if(task==3){
                     task=4;
@@ -1279,7 +1298,7 @@ function main(){
                         clear_style(top_td[k]); }}
                 else{
                     let set_w=getComputedStyle(top_td[k]).width;
-                    set_w=parseInt((set_w.replace('px', '')), 10) +'px'; // 整数値に変換
+                    set_w=Math.ceil(set_w.replace('px', '')) +'px'; // 整数値に変換
                     if(set_w && !top_td[k].style.width){
                         top_td[k].style.width=set_w; }}}}
 
